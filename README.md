@@ -67,6 +67,20 @@ The comparison sample uses a private temporary directory under `$XDG_RUNTIME_DIR
 
 ## Ubuntu installation
 
+### Install a downloaded package
+
+On Ubuntu 24.04 x86-64, download `mimir-voice_0.2.0_amd64.deb` and install it from the folder containing the file:
+
+```bash
+sudo apt install ./mimir-voice_0.2.0_amd64.deb
+```
+
+Search for **Mimir Voice** in Activities. The package includes the English/Russian/Ukrainian model and copies it to your user data directory the first time you launch it. The initial launch needs enough free disk space for the model. Additional packs can be installed with `mimir-voice-setup-models PACK`, for example `mimir-voice-setup-models ta-te-kn-ml`. The package does not require Rust on the target machine. To uninstall, run `sudo apt remove mimir-voice`; personal settings and models remain in your home directory.
+
+For maintainers, `./scripts/build-deb.sh` builds the package on Ubuntu 24.04 amd64; it requires Rust, the source-build dependencies below, `dpkg-deb`, and network access to download the pinned model. The result is placed in `dist/`.
+
+### Build from source
+
 Use a recent stable Rust toolchain (tested with Rust 1.96) on Ubuntu 24.04. The Rust binary embeds a GTK 4 and libadwaita frontend run with Ubuntu's system Python bindings. PulseAudio or PipeWire-Pulse supplies the audio stream. Ubuntu AppIndicators must be enabled to use the panel launcher.
 
 ```bash
