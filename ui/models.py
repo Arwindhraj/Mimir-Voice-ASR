@@ -103,7 +103,10 @@ class Comparison:
 
         def work():
             results = []
-            for path in sorted(models.glob("*.tzf")):
+            paths = list(models.glob("*.tzf"))
+            if (models / "miskal-en.fry").exists() and (models / "spm-en-1024-v1.model").exists():
+                paths.append(models / "miskal-en.fry")
+            for path in sorted(paths):
                 try:
                     if lang not in languages(path.stem):
                         continue

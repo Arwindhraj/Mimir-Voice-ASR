@@ -11,7 +11,6 @@ const MAX_SAMPLES: usize = LIMIT.as_secs() as usize * SAMPLE_RATE as usize;
 
 pub struct Recording {
     child: Child,
-    started: Instant,
     last_sample: Instant,
     last_check: Instant,
     source: Option<String>,
@@ -39,7 +38,6 @@ impl Recording {
             .context("cannot start parec, install pulseaudio-utils")?;
         let recording = Self {
             child,
-            started: Instant::now(),
             last_sample: Instant::now(),
             last_check: Instant::now(),
             source: source.map(str::to_owned),
@@ -58,10 +56,6 @@ impl Recording {
             match pipe.read(&mut buf) {
                 Ok(0) => return Ok(false),
                 Ok(n) => {
-                    ensure!(
-                        self.bytes.len() + n <= MAX_SAMPLES * 2,
-                        "audio limit exceeded"
-                    );
                     self.last_sample = Instant::now();
                     self.bytes.extend_from_slice(&buf[..n]);
                 }
@@ -103,14 +97,18 @@ impl Recording {
 
     pub fn reconnect(&mut self, source: Option<&str>) -> Result<()> {
         let mut new = Self::start(source)?;
-        new.started = self.started;
         std::mem::swap(&mut new.bytes, &mut self.bytes);
         *self = new;
         Ok(())
     }
 
-    pub fn elapsed(&self) -> Duration {
-        self.started.elapsed()
+    pub fn take_segment(&mut self) -> Option<Vec<f32>> {
+        const SEGMENT_BYTES: usize = 30 * SAMPLE_RATE as usize * 2;
+        if self.bytes.len() < SEGMENT_BYTES {
+            return None;
+        }
+        let rest = self.bytes.split_off(SEGMENT_BYTES);
+        Some(decode(&std::mem::replace(&mut self.bytes, rest)))
     }
 
     pub fn finish(mut self) -> Result<Vec<f32>> {

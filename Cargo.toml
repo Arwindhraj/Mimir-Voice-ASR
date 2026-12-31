@@ -17,5 +17,6 @@ serde_json = "1"
 regex = "1"
 signal-hook = "0.3"
 tinyasr = "=0.1.0"
+lct-engine = { git = "https://github.com/freyavoiceai/miskal.git", rev = "8bd09632c250f84f52153f9a3393c2b67b28cbce" }
 x11rb = { version = "0.13", features = ["randr", "shape", "xkb", "xtest"] }
 xkeysym = "0.2"

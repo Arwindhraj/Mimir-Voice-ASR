@@ -74,6 +74,8 @@ def settings(data):
     toggle(controls, "sounds", "Sound cues", "Play a sound on start, stop and errors.")
     engine = group(body, "Speech recognition")
     packs = {p.stem: p.stem for p in sorted(models.glob("*.tzf"))}
+    if (models / "miskal-en.fry").exists() and (models / "spm-en-1024-v1.model").exists():
+        packs["miskal-en"] = "Miskal English (no punctuation)"
     packs.setdefault(cfg["pack"], cfg["pack"])
     pack = choice(engine, "Model pack", packs, cfg["pack"])
     lang = choice(engine, "Language", {cfg["language"]: cfg["language"]}, cfg["language"])

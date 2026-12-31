@@ -35,6 +35,8 @@ Select **Save** or press **Ctrl+S** to apply changes while idle. Escape closes S
 
 ### Text
 
+Miskal English is an optional CPU model: run `./scripts/setup-miskal.sh`, restart Mimir Voice, and select **Miskal English** under Settings → Dictation → Model pack. Its output is lowercase and has no automatic punctuation. Select an installed TinyASR pack to switch back. Compare both on the same recording using Settings → Compare.
+
 Spoken punctuation recognizes English phrases including “comma”, “period”, “full stop”, “question mark”, “exclamation mark”, “colon”, “semicolon”, “new line” and “new paragraph”. Text cleanup removes common English fillers such as “um” and “uh”. These are literal rules and can change intended words.
 
 **Personal vocabulary** corrects recognized text after decoding. The pinned TinyASR version does not expose a vocabulary-bias API. Use one case-insensitive correction per line, with the spelling TinyASR actually produces on the left.
@@ -97,7 +99,7 @@ The [Rust crate](https://crates.io/crates/tinyasr/0.1.0) is pinned to 0.1.0. Set
 
 ### Local data
 
-Normal dictation uses in-memory 16 kHz mono PCM. The app rejects very short captures under 200 ms and cancels a hold or toggle after two minutes. It does not upload audio or transcripts. Settings and optional history are local, unencrypted, user-only files. Avoid storing secrets in snippets or notes. Default paths follow XDG overrides.
+Normal dictation uses 16 kHz mono PCM. Long recordings are transcribed in 30-second segments in the background and combined after you finish. It does not upload audio or transcripts. Settings and optional history are local, unencrypted, user-only files. Avoid storing secrets in snippets or notes. Default paths follow XDG overrides.
 
 - `~/.config/mimir-voice/settings.json` holds preferences and text rules.
 - `~/.local/state/mimir-voice/history.json` holds optional recent text.

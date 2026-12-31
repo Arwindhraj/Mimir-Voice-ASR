@@ -22,6 +22,7 @@ use std::{
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
+        mpsc::{self, Sender},
     },
     thread::{self, JoinHandle},
     time::{Duration, Instant},
@@ -72,6 +73,7 @@ struct App {
     meter: Instant,
     recovered: bool,
     switched: bool,
+    segments: Option<(Sender<Vec<f32>>, JoinHandle<String>)>,
 }
 impl App {
     fn listening(&self) -> bool {
@@ -135,6 +137,19 @@ impl App {
         let source = (!self.cfg.source.is_empty()).then_some(self.cfg.source.as_str());
         let rec = Recording::start(source)?;
         self.escape(true)?;
+        let (send, recv) = mpsc::channel::<Vec<f32>>();
+        let engine = self.engine.clone();
+        let worker = thread::spawn(move || {
+            let mut parts = Vec::new();
+            for audio in recv {
+                let text = engine.transcribe(&audio);
+                if !text.is_empty() {
+                    parts.push(text);
+                }
+            }
+            parts.join(" ")
+        });
+        self.segments = Some((send, worker));
         self.state = State::Listening(rec, hold);
         self.show(
             Status::Listening,
@@ -185,15 +200,16 @@ impl App {
         self.escape(false)?;
         let target = self.target()?;
         let audio = rec.finish()?;
-        if audio.len() < 3200 {
-            return self.show(Status::Warning, "Hold longer to dictate");
+        let (send, worker) = self
+            .segments
+            .take()
+            .context("missing transcription worker")?;
+        if !audio.is_empty() {
+            send.send(audio).context("transcription worker stopped")?;
         }
+        drop(send);
         self.show(Status::Working, "Transcribing…")?;
-        let engine = self.engine.clone();
-        self.state = State::Processing(
-            thread::spawn(move || engine.transcribe(&audio)),
-            Some(target),
-        );
+        self.state = State::Processing(worker, Some(target));
         Ok(())
     }
     fn toggle(&mut self) -> Result<()> {
@@ -204,6 +220,7 @@ impl App {
         }
     }
     fn cancel(&mut self) -> Result<()> {
+        self.segments.take();
         match &mut self.state {
             State::Processing(_, target) => *target = None,
             State::Review(_) => {
@@ -405,10 +422,6 @@ impl App {
         }
         match &mut self.state {
             State::Listening(r, _) => {
-                if r.elapsed() >= audio::LIMIT {
-                    self.cancel()?;
-                    return self.show(Status::Warning, "2 minute limit · cancelled");
-                }
                 if let Err(e) = r.update() {
                     if self.recovered {
                         return Err(e.context("Check microphone input"));
@@ -431,6 +444,13 @@ impl App {
                             "Listening · reconnected"
                         },
                     )?;
+                } else if let Some(segment) = r.take_segment() {
+                    self.segments
+                        .as_ref()
+                        .context("missing transcription worker")?
+                        .0
+                        .send(segment)
+                        .context("transcription worker stopped")?;
                 } else if self.meter.elapsed() >= Duration::from_millis(90) {
                     self.meter = Instant::now();
                     if let Some(x) = &mut self.x {
@@ -519,6 +539,7 @@ pub fn run(cfg: Settings, engine: Recognizer, desktop: bool) -> Result<()> {
         meter: Instant::now(),
         recovered: false,
         switched: false,
+        segments: None,
     };
     let stop = Arc::new(AtomicBool::new(false));
     for signal in [SIGINT, SIGTERM] {
